@@ -183,8 +183,11 @@ const Shop = ({ featuredOnly = false }) => {
         if (activeCategory === 'healthy-bakes') {
           return isHealthy;
         }
+        if (activeCategory === 'christmas-bakes') {
+          return p.category === 'christmas-bakes' || p.category === 'christmas';
+        }
         if (activeCategory === 'cookie-tins') {
-          return ((p.category === 'cookie-tins' || p.category === 'cookies' || p.isCustomAssorted || p.is_custom_assorted) && !isBrownie && p.category !== 'healthy-bakes');
+          return ((p.category === 'cookie-tins' || p.category === 'cookies' || p.isCustomAssorted || p.is_custom_assorted) && !isBrownie && p.category !== 'healthy-bakes' && p.category !== 'christmas-bakes' && p.category !== 'christmas');
         }
         if (activeCategory === 'cupcakes') {
           return p.category === 'cupcakes' || p.category === 'cupcake';
@@ -255,6 +258,12 @@ const Shop = ({ featuredOnly = false }) => {
               onClick={() => setActiveCategory('healthy-bakes')}
             >
               Healthy Bakes 🌱
+            </button>
+            <button 
+              className={`filter-btn ${activeCategory === 'christmas-bakes' ? 'active' : ''}`}
+              onClick={() => setActiveCategory('christmas-bakes')}
+            >
+              Christmas Bakes 🎄
             </button>
           </div>
         </>

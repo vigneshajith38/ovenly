@@ -647,6 +647,7 @@ ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb;`}
                     <option value="brownies">Brownies</option>
                     <option value="healthy-bakes">Healthy Bakes 🌱</option>
                     <option value="cupcakes">Cupcakes</option>
+                    <option value="christmas-bakes">Christmas Bakes 🎄</option>
                     <option value="specials">Specials</option>
                   </select>
                 </div>
