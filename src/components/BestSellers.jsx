@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FaStar } from 'react-icons/fa';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DoodleHeart, DoodleSparkle, DoodleFlower } from './Doodles';
 import { useCart } from '../context/CartContext';
 import { supabase } from '../lib/supabase';
@@ -10,6 +10,7 @@ import './BestSellers.css';
 const BestSellers = () => {
   const { addToCart } = useCart();
   const [bestSellers, setBestSellers] = useState(() => fallbackProducts.slice(0, 3));
+  const [activeImageIndexes, setActiveImageIndexes] = useState({});
   
   useEffect(() => {
     const fetchBestSellers = async () => {
@@ -27,9 +28,19 @@ const BestSellers = () => {
           
         if (!error && data && data.length > 0) {
           setBestSellers(data.map(p => {
+          let meta = {};
+          if (p.description) {
+            const metaMatch = p.description.match(/<!--META:([\s\S]*?)-->/);
+            if (metaMatch) {
+              try { meta = JSON.parse(metaMatch[1]); } catch (e) {}
+            }
+          }
+
           let quantityVariants = [];
           if (Array.isArray(p.quantity_variants) && p.quantity_variants.length > 0) {
             quantityVariants = p.quantity_variants;
+          } else if (Array.isArray(meta.variants) && meta.variants.length > 0) {
+            quantityVariants = meta.variants;
           } else if (p.description) {
             const match = p.description.match(/<!--VARIANTS:([\s\S]*?)-->/);
             if (match) {
@@ -40,13 +51,23 @@ const BestSellers = () => {
               }
             }
           }
-          const cleanDescription = (p.description || '').replace(/<!--VARIANTS:[\s\S]*?-->/g, '').trim();
+          const cleanDescription = (p.description || '')
+            .replace(/<!--META:[\s\S]*?-->/g, '')
+            .replace(/<!--VARIANTS:[\s\S]*?-->/g, '')
+            .trim();
+
+          const images = (() => {
+            if (Array.isArray(p.images) && p.images.length > 0) return p.images.filter(Boolean);
+            if (Array.isArray(meta.images) && meta.images.length > 0) return meta.images.filter(Boolean);
+            return p.image_path ? [p.image_path] : [];
+          })();
 
           return {
             ...p,
             description: cleanDescription,
             quantityVariants,
-            image: p.image_path,
+            image: images[0] || p.image_path,
+            images,
             available: p.is_available
           };
         }));
@@ -86,18 +107,68 @@ const BestSellers = () => {
         </div>
 
         <div className="bestsellers-grid">
-          {bestSellers.map((product, idx) => (
-            <div 
-              key={product.id} 
-              className="bs-card" 
-              style={{ backgroundColor: colors[idx % colors.length] }}
-            >
-              <div className="bs-card-image-wrapper">
-                <img src={product.image} alt={product.name} className="bs-card-image" />
-                <div className="bs-card-badge">
-                  <FaStar className="star-icon" /> 4.9
+          {bestSellers.map((product, idx) => {
+            const productImages = Array.isArray(product.images) && product.images.length > 0
+              ? product.images
+              : (product.image ? [product.image] : []);
+            const activeIdx = activeImageIndexes[product.id] || 0;
+            const currentSrc = productImages[activeIdx] || product.image;
+
+            const changeImg = (e, delta) => {
+              e.stopPropagation();
+              if (productImages.length <= 1) return;
+              setActiveImageIndexes(prev => ({
+                ...prev,
+                [product.id]: (activeIdx + delta + productImages.length) % productImages.length
+              }));
+            };
+
+            return (
+              <div 
+                key={product.id} 
+                className="bs-card" 
+                style={{ backgroundColor: colors[idx % colors.length] }}
+              >
+                <div className="bs-card-image-wrapper">
+                  <img src={currentSrc} alt={product.name} className="bs-card-image" />
+                  {productImages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="bs-carousel-btn bs-carousel-prev"
+                        onClick={(e) => changeImg(e, -1)}
+                        aria-label="Previous photo"
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="bs-carousel-btn bs-carousel-next"
+                        onClick={(e) => changeImg(e, 1)}
+                        aria-label="Next photo"
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                      <div className="bs-carousel-dots">
+                        {productImages.map((_, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            className={`bs-carousel-dot ${i === activeIdx ? 'active' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveImageIndexes(prev => ({ ...prev, [product.id]: i }));
+                            }}
+                            aria-label={`Photo ${i + 1}`}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <div className="bs-card-badge">
+                    <FaStar className="star-icon" /> 4.9
+                  </div>
                 </div>
-              </div>
               <div className="bs-card-content">
                 <h3 className="bs-card-title">{product.name}</h3>
                 <p className="bs-card-price">₹{product.price}</p>
@@ -111,7 +182,8 @@ const BestSellers = () => {
               </div>
               <DoodleHeart className="bs-card-doodle" />
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

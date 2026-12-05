@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ShoppingBag, Plus, Minus, Check, Sparkles, Wheat } from 'lucide-react';
+import { X, ShoppingBag, Plus, Minus, Check, Sparkles, Wheat, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import './ProductModal.css';
 
@@ -27,6 +27,10 @@ const ProductModal = ({ product, onClose, cookieTinOptions = [], brownieOptions 
   );
   const minQuantity = product.minOrder || (isCupcake ? 3 : 1);
   const [quantity, setQuantity] = useState(minQuantity);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const productImages = Array.isArray(product.images) && product.images.length > 0
+    ? product.images
+    : (product.image ? [product.image] : []);
   const hasVariants = Array.isArray(product.quantityVariants) && product.quantityVariants.length > 0;
   const [selectedVariant, setSelectedVariant] = useState(() => hasVariants ? product.quantityVariants[0] : null);
 
@@ -233,7 +237,40 @@ const ProductModal = ({ product, onClose, cookieTinOptions = [], brownieOptions 
         
         <div className="modal-grid">
           <div className="modal-image-container">
-            <img src={product.image} alt={product.name} />
+            <img src={productImages[activeImageIdx] || product.image} alt={product.name} />
+            {productImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="modal-carousel-btn modal-carousel-prev"
+                  onClick={() => setActiveImageIdx(prev => (prev - 1 + productImages.length) % productImages.length)}
+                  aria-label="Previous photo"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="modal-carousel-btn modal-carousel-next"
+                  onClick={() => setActiveImageIdx(prev => (prev + 1) % productImages.length)}
+                  aria-label="Next photo"
+                >
+                  <ChevronRight size={18} />
+                </button>
+                <div className="modal-carousel-thumbs">
+                  {productImages.map((src, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={`modal-carousel-thumb ${idx === activeImageIdx ? 'active' : ''}`}
+                      onClick={() => setActiveImageIdx(idx)}
+                      aria-label={`View photo ${idx + 1}`}
+                    >
+                      <img src={src} alt={`${product.name} ${idx + 1}`} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
           
           <div className="modal-details">

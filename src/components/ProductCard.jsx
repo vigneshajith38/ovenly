@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShoppingBag, X, Plus, Minus, Check, Sparkles, RotateCcw } from 'lucide-react';
+import { ShoppingBag, X, Plus, Minus, Check, Sparkles, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import './ProductCard.css';
 
@@ -29,8 +29,38 @@ const ProductCard = ({ product, cookieTinOptions = [], brownieOptions = [] }) =>
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [quantity, setQuantity] = useState(minQuantity);
   const [justAdded, setJustAdded] = useState(false);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const touchStartXRef = useRef(null);
   const cardRef = useRef(null);
   const { cart, addToCart } = useCart();
+
+  const productImages = Array.isArray(product.images) && product.images.length > 0
+    ? product.images
+    : (product.image ? [product.image] : []);
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [product.id]);
+
+  const handleCycleImage = (e, delta) => {
+    if (e) e.stopPropagation();
+    if (productImages.length <= 1) return;
+    setActiveImageIdx(prev => (prev + delta + productImages.length) % productImages.length);
+  };
+
+  const handleImageTouchStart = (e) => {
+    if (productImages.length <= 1) return;
+    touchStartXRef.current = e.touches[0].clientX;
+  };
+
+  const handleImageTouchEnd = (e) => {
+    if (productImages.length <= 1 || touchStartXRef.current === null) return;
+    const diff = touchStartXRef.current - e.changedTouches[0].clientX;
+    touchStartXRef.current = null;
+    if (Math.abs(diff) > 35) {
+      handleCycleImage(null, diff > 0 ? 1 : -1);
+    }
+  };
 
   const cartItemsForThisProduct = (cart || []).filter(item => item.id === product.id);
   const totalInCart = cartItemsForThisProduct.reduce((sum, item) => sum + item.quantity, 0);
@@ -296,9 +326,50 @@ const ProductCard = ({ product, cookieTinOptions = [], brownieOptions = [] }) =>
       <div 
         className="product-image-container" 
         onClick={!isPopoverOpen ? handleOpenPopover : undefined}
+        onTouchStart={handleImageTouchStart}
+        onTouchEnd={handleImageTouchEnd}
       >
-        <img src={product.image} alt={product.name} className="product-image" />
+        <img 
+          src={productImages[activeImageIdx] || product.image} 
+          alt={product.name} 
+          className="product-image" 
+        />
         {!product.available && <div className="product-overlay">Sold Out</div>}
+
+        {productImages.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="card-carousel-btn card-carousel-prev"
+              onClick={(e) => handleCycleImage(e, -1)}
+              aria-label="Previous photo"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              className="card-carousel-btn card-carousel-next"
+              onClick={(e) => handleCycleImage(e, 1)}
+              aria-label="Next photo"
+            >
+              <ChevronRight size={16} />
+            </button>
+            <div className="card-carousel-dots" onClick={e => e.stopPropagation()}>
+              {productImages.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`card-carousel-dot ${idx === activeImageIdx ? 'active' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveImageIdx(idx);
+                  }}
+                  aria-label={`View photo ${idx + 1}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
         
         {/* Badges on product image */}
         {!isPopoverOpen && (

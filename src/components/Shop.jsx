@@ -123,11 +123,19 @@ const Shop = ({ featuredOnly = false }) => {
 
           const minOrder = p.min_order || meta.minOrder || (isCupcake ? 3 : 1);
 
+          const images = (() => {
+            if (Array.isArray(p.images) && p.images.length > 0) return p.images.filter(Boolean);
+            if (Array.isArray(meta.images) && meta.images.length > 0) return meta.images.filter(Boolean);
+            const fallback = p.image_path || p.image;
+            return fallback ? [fallback] : [];
+          })();
+
           return {
             ...p,
             description: cleanDescription,
             quantityVariants,
-            image: p.image_path || p.image,
+            image: images[0] || p.image_path || p.image,
+            images,
             available: p.is_available,
             isBrownie,
             isHealthy,

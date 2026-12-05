@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Plus, Edit2, Trash2, Check, X, Upload, Sparkles } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, Upload, Sparkles, ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react';
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
@@ -25,8 +25,7 @@ const AdminProducts = () => {
   const [isPublished, setIsPublished] = useState(true);
   const [isAvailable, setIsAvailable] = useState(true);
   const [quantityVariants, setQuantityVariants] = useState([]);
-  const [photo, setPhoto] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photos, setPhotos] = useState([]); // Array of { id, url, file }
   const [saving, setSaving] = useState(false);
   const [showSqlHelper, setShowSqlHelper] = useState(true);
   const [copiedSql, setCopiedSql] = useState(false);
@@ -134,8 +133,24 @@ const AdminProducts = () => {
 
       setIsPublished(product.is_published);
       setIsAvailable(product.is_available);
-      setPhotoPreview(product.image_path || '');
-      setPhoto(null);
+
+      const initialUrls = (() => {
+        if (Array.isArray(product.images) && product.images.length > 0) {
+          return product.images.filter(Boolean);
+        }
+        if (Array.isArray(meta.images) && meta.images.length > 0) {
+          return meta.images.filter(Boolean);
+        }
+        return product.image_path ? [product.image_path] : [];
+      })();
+      const uniqueUrls = [...new Set(initialUrls)];
+      setPhotos(
+        uniqueUrls.map((url, idx) => ({
+          id: `existing-${idx}-${Date.now()}`,
+          url,
+          file: null
+        }))
+      );
     } else {
       setCurrentProduct(null);
       setName('');
@@ -152,22 +167,55 @@ const AdminProducts = () => {
       setQuantityVariants([]);
       setIsPublished(true);
       setIsAvailable(true);
-      setPhotoPreview('');
-      setPhoto(null);
+      setPhotos([]);
     }
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
+    photos.forEach(p => {
+      if (p.file && p.url) {
+        try { URL.revokeObjectURL(p.url); } catch (_) {}
+      }
+    });
+    setPhotos([]);
     setIsModalOpen(false);
     setCurrentProduct(null);
   };
 
   const handlePhotoChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setPhoto(file);
-    setPhotoPreview(URL.createObjectURL(file));
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const newEntries = files.map((file, idx) => ({
+      id: `new-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 8)}`,
+      url: URL.createObjectURL(file),
+      file
+    }));
+
+    setPhotos(prev => [...prev, ...newEntries]);
+    e.target.value = '';
+  };
+
+  const handleRemovePhoto = (id) => {
+    setPhotos(prev => {
+      const target = prev.find(p => p.id === id);
+      if (target && target.file && target.url) {
+        try { URL.revokeObjectURL(target.url); } catch (_) {}
+      }
+      return prev.filter(p => p.id !== id);
+    });
+  };
+
+  const handleMovePhoto = (index, direction) => {
+    const newIndex = index + direction;
+    if (newIndex < 0 || newIndex >= photos.length) return;
+    setPhotos(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(newIndex, 0, moved);
+      return next;
+    });
   };
 
   const saveProduct = async (e) => {
@@ -175,25 +223,31 @@ const AdminProducts = () => {
     setSaving(true);
 
     try {
-      let image_path = photoPreview;
+      const finalImages = [];
 
-      if (photo) {
-        const fileExt = photo.name.split('.').pop();
-        const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
-        const filePath = `public/${fileName}`;
+      for (const item of photos) {
+        if (item.file) {
+          const fileExt = item.file.name.split('.').pop();
+          const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
+          const filePath = `public/${fileName}`;
 
-        const { error: uploadError } = await supabase.storage
-          .from('product-images')
-          .upload(filePath, photo);
+          const { error: uploadError } = await supabase.storage
+            .from('product-images')
+            .upload(filePath, item.file);
 
-        if (uploadError) throw uploadError;
-        
-        const { data: { publicUrl } } = supabase.storage
-          .from('product-images')
-          .getPublicUrl(filePath);
-          
-        image_path = publicUrl;
+          if (uploadError) throw uploadError;
+
+          const { data: { publicUrl } } = supabase.storage
+            .from('product-images')
+            .getPublicUrl(filePath);
+
+          finalImages.push(publicUrl);
+        } else if (item.url) {
+          finalImages.push(item.url);
+        }
       }
+
+      const image_path = finalImages[0] || '';
 
       const flavoursArray = assortedFlavoursInput
         .split(',')
@@ -215,10 +269,11 @@ const AdminProducts = () => {
         variants: validVariants,
         pieceCount: pieceCount || '',
         hasFlourChoice: Boolean(hasFlourChoice),
-        minOrder: parsedMinOrder
+        minOrder: parsedMinOrder,
+        images: finalImages
       };
 
-      const finalDescription = (validVariants.length > 0 || pieceCount || hasFlourChoice || parsedMinOrder > 1)
+      const finalDescription = (validVariants.length > 0 || pieceCount || hasFlourChoice || parsedMinOrder > 1 || finalImages.length > 1)
         ? `${cleanDesc}\n\n<!--META:${JSON.stringify(metaObj)}-->\n<!--VARIANTS:${JSON.stringify(validVariants)}-->`
         : cleanDesc;
 
@@ -235,6 +290,7 @@ const AdminProducts = () => {
         is_published: isPublished,
         is_available: isAvailable,
         image_path,
+        images: finalImages,
         min_order: parsedMinOrder,
         is_custom_assorted: Boolean(isCustomAssorted),
         assorted_capacity: isCustomAssorted ? (parseInt(assortedCapacity, 10) || 1) : null,
@@ -256,13 +312,14 @@ const AdminProducts = () => {
         saveError = res.error;
       }
 
-      // If assorted or min_order columns ever fail, fallback smoothly without popup
-      if (saveError && (saveError.message?.includes('assorted') || saveError.message?.includes('column') || saveError.message?.includes('min_order'))) {
+      // If assorted, min_order, or images columns ever fail, fallback smoothly without popup
+      if (saveError && (saveError.message?.includes('assorted') || saveError.message?.includes('column') || saveError.message?.includes('min_order') || saveError.message?.includes('images'))) {
         console.warn('Retrying save without optional columns:', saveError.message);
         delete productData.is_custom_assorted;
         delete productData.assorted_capacity;
         delete productData.assorted_flavours;
         delete productData.min_order;
+        delete productData.images;
 
         const retryRes = currentProduct 
           ? await supabase.from('products').update(productData).eq('id', currentProduct.id)
@@ -351,7 +408,8 @@ ADD COLUMN IF NOT EXISTS piece_count TEXT,
 ADD COLUMN IF NOT EXISTS min_order INTEGER DEFAULT 1,
 ADD COLUMN IF NOT EXISTS has_flour_choice BOOLEAN DEFAULT false,
 ADD COLUMN IF NOT EXISTS flour_options JSONB DEFAULT '["Classic Maida", "Healthy Ragi"]'::jsonb,
-ADD COLUMN IF NOT EXISTS quantity_variants JSONB;`}
+ADD COLUMN IF NOT EXISTS quantity_variants JSONB,
+ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb;`}
             </pre>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button 
@@ -359,7 +417,7 @@ ADD COLUMN IF NOT EXISTS quantity_variants JSONB;`}
                 className="btn btn-primary" 
                 style={{ padding: '7px 16px', fontSize: '0.85rem' }}
                 onClick={() => {
-                  navigator.clipboard.writeText(`ALTER TABLE products \nADD COLUMN IF NOT EXISTS is_custom_assorted BOOLEAN DEFAULT false,\nADD COLUMN IF NOT EXISTS assorted_capacity INTEGER DEFAULT 3,\nADD COLUMN IF NOT EXISTS assorted_flavours JSONB DEFAULT '["Signature Chocolate Chip", "Double Chocolate Fudge", "Red Velvet White Choc", "Biscoff Lotus Swirl", "Nutty Walnut Crunch", "Salted Caramel Crisp"]'::jsonb,\nADD COLUMN IF NOT EXISTS piece_count TEXT,\nADD COLUMN IF NOT EXISTS min_order INTEGER DEFAULT 1,\nADD COLUMN IF NOT EXISTS has_flour_choice BOOLEAN DEFAULT false,\nADD COLUMN IF NOT EXISTS flour_options JSONB DEFAULT '["Classic Maida", "Healthy Ragi"]'::jsonb,\nADD COLUMN IF NOT EXISTS quantity_variants JSONB;`);
+                  navigator.clipboard.writeText(`ALTER TABLE products \nADD COLUMN IF NOT EXISTS is_custom_assorted BOOLEAN DEFAULT false,\nADD COLUMN IF NOT EXISTS assorted_capacity INTEGER DEFAULT 3,\nADD COLUMN IF NOT EXISTS assorted_flavours JSONB DEFAULT '["Signature Chocolate Chip", "Double Chocolate Fudge", "Red Velvet White Choc", "Biscoff Lotus Swirl", "Nutty Walnut Crunch", "Salted Caramel Crisp"]'::jsonb,\nADD COLUMN IF NOT EXISTS piece_count TEXT,\nADD COLUMN IF NOT EXISTS min_order INTEGER DEFAULT 1,\nADD COLUMN IF NOT EXISTS has_flour_choice BOOLEAN DEFAULT false,\nADD COLUMN IF NOT EXISTS flour_options JSONB DEFAULT '["Classic Maida", "Healthy Ragi"]'::jsonb,\nADD COLUMN IF NOT EXISTS quantity_variants JSONB,\nADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb;`);
                   setCopiedSql(true);
                   setTimeout(() => setCopiedSql(false), 2500);
                 }}
@@ -421,11 +479,39 @@ ADD COLUMN IF NOT EXISTS quantity_variants JSONB;`}
                 return [];
               })();
 
+              const productImages = (() => {
+                if (Array.isArray(product.images) && product.images.length > 0) return product.images;
+                if (Array.isArray(productMeta.images) && productMeta.images.length > 0) return productMeta.images;
+                return product.image_path ? [product.image_path] : [];
+              })();
+
               return (
                 <tr key={product.id}>
                   <td>
-                    {product.image_path ? (
-                      <img src={product.image_path} alt={product.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '8px' }} />
+                    {productImages[0] ? (
+                      <div style={{ position: 'relative', width: '50px', height: '50px' }}>
+                        <img src={productImages[0]} alt={product.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '8px' }} />
+                        {productImages.length > 1 && (
+                          <span
+                            title={`${productImages.length} photos`}
+                            style={{
+                              position: 'absolute',
+                              bottom: '-4px',
+                              right: '-6px',
+                              background: 'var(--color-forest)',
+                              color: 'white',
+                              fontSize: '0.68rem',
+                              fontWeight: '700',
+                              padding: '1px 5px',
+                              borderRadius: '10px',
+                              border: '1.5px solid white',
+                              lineHeight: '1.2'
+                            }}
+                          >
+                            +{productImages.length - 1}
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <div style={{ width: '50px', height: '50px', background: '#eee', borderRadius: '8px' }}></div>
                     )}
@@ -775,11 +861,67 @@ ADD COLUMN IF NOT EXISTS quantity_variants JSONB;`}
               </div>
               
               <div className="form-group">
-                <label>Product Image</label>
-                {photoPreview && (
-                  <img src={photoPreview} alt="Preview" style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: '8px', marginBottom: '10px', display: 'block' }} />
-                )}
-                <input type="file" accept="image/*" onChange={handlePhotoChange} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ margin: 0 }}>Product Photos ({photos.length})</label>
+                  <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                    Select 2 or more • First photo is cover image
+                  </span>
+                </div>
+
+                <div className="admin-photos-grid">
+                  {photos.map((item, idx) => (
+                    <div key={item.id} className="admin-photo-card">
+                      <img src={item.url} alt={`Product ${idx + 1}`} className="admin-photo-thumb" />
+                      {idx === 0 && (
+                        <span className="admin-photo-cover-badge">Cover</span>
+                      )}
+                      <button
+                        type="button"
+                        className="admin-photo-remove-btn"
+                        onClick={() => handleRemovePhoto(item.id)}
+                        title="Remove photo"
+                        aria-label="Remove photo"
+                      >
+                        <X size={13} />
+                      </button>
+                      {photos.length > 1 && (
+                        <div className="admin-photo-reorder">
+                          <button
+                            type="button"
+                            onClick={() => handleMovePhoto(idx, -1)}
+                            disabled={idx === 0}
+                            title="Move left"
+                            aria-label="Move left"
+                          >
+                            <ChevronLeft size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMovePhoto(idx, 1)}
+                            disabled={idx === photos.length - 1}
+                            title="Move right"
+                            aria-label="Move right"
+                          >
+                            <ChevronRight size={13} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  <label className="admin-photo-upload-tile" htmlFor="product-photos-input">
+                    <ImagePlus size={22} />
+                    <span>{photos.length === 0 ? 'Upload Photos' : 'Add More'}</span>
+                    <input
+                      id="product-photos-input"
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handlePhotoChange}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
               </div>
               
               <div style={{ display: 'flex', gap: '20px', marginBottom: '25px' }}>
