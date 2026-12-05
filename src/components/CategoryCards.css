@@ -11,9 +11,11 @@
   justify-content: center;
   gap: 20px;
   flex-wrap: nowrap;
+  padding-top: 16px;
 }
 
 .category-card {
+  position: relative;
   flex: 1;
   max-width: 200px;
   min-width: 120px;
@@ -29,6 +31,33 @@
   justify-content: center;
   gap: 10px;
   border: 1px dashed var(--color-dark-chocolate);
+}
+
+.category-card-highlighted {
+  border: 2px solid #b91c1c;
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.16), 0 0 0 3px rgba(254, 202, 202, 0.55);
+}
+
+.category-card-highlighted h3 {
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.category-highlight-badge {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #b91c1c, #dc2626);
+  color: #fff7e8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.3);
+  border: 1.5px solid #fde68a;
+  letter-spacing: 0.3px;
 }
 
 .category-card:hover {
@@ -62,7 +91,7 @@
 
   .category-row {
     overflow-x: auto;
-    padding: 10px 15px 12px;
+    padding: 16px 15px 12px;
     justify-content: flex-start;
     gap: 14px;
     -webkit-overflow-scrolling: touch;

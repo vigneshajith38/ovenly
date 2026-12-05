@@ -230,6 +230,12 @@ const Shop = ({ featuredOnly = false }) => {
           
           <div className="category-filters">
             <button 
+              className={`filter-btn filter-btn-highlighted ${activeCategory === 'christmas-bakes' ? 'active' : ''}`}
+              onClick={() => setActiveCategory('christmas-bakes')}
+            >
+              Christmas Bakes 🎄
+            </button>
+            <button 
               className={`filter-btn ${activeCategory === 'all' ? 'active' : ''}`}
               onClick={() => setActiveCategory('all')}
             >
@@ -258,12 +264,6 @@ const Shop = ({ featuredOnly = false }) => {
               onClick={() => setActiveCategory('healthy-bakes')}
             >
               Healthy Bakes 🌱
-            </button>
-            <button 
-              className={`filter-btn ${activeCategory === 'christmas-bakes' ? 'active' : ''}`}
-              onClick={() => setActiveCategory('christmas-bakes')}
-            >
-              Christmas Bakes 🎄
             </button>
           </div>
         </>

@@ -643,11 +643,11 @@ ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb;`}
                     }} 
                     style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #ddd' }}
                   >
+                    <option value="christmas-bakes">Christmas Bakes 🎄</option>
                     <option value="cookie-tins">Cookie Tins</option>
                     <option value="brownies">Brownies</option>
                     <option value="healthy-bakes">Healthy Bakes 🌱</option>
                     <option value="cupcakes">Cupcakes</option>
-                    <option value="christmas-bakes">Christmas Bakes 🎄</option>
                     <option value="specials">Specials</option>
                   </select>
                 </div>

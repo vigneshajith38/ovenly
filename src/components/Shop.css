@@ -67,6 +67,25 @@
   box-shadow: 3px 3px 0px rgba(0,0,0,0.1);
 }
 
+.filter-btn-highlighted {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border: 2px solid #b91c1c;
+  color: #991b1b;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(185, 28, 28, 0.16);
+}
+
+.filter-btn-highlighted:hover {
+  background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+}
+
+.filter-btn-highlighted.active {
+  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
+  color: #fff7e8;
+  border-color: #fde68a;
+  box-shadow: 0 5px 16px rgba(185, 28, 28, 0.28);
+}
+
 .products-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
